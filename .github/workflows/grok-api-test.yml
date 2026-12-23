@@ -1,0 +1,48 @@
+name: Grok API test
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Prompt to send to Grok
+        required: false
+        default: "Reply only: Grok API connection works."
+      model:
+        description: xAI model name
+        required: false
+        default: grok-3-latest
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call xAI API
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GROK_PROMPT: ${{ inputs.prompt }}
+          GROK_MODEL: ${{ inputs.model }}
+        run: |
+          if [ -z "$XAI_API_KEY" ]; then
+            echo "::error::Add XAI_API_KEY to the repository Actions secrets."
+            exit 1
+          fi
+
+          payload=$(python3 - "$GROK_MODEL" "$GROK_PROMPT" <<'PY'
+          import json
+          import sys
+          print(json.dumps({
+              "model": sys.argv[1],
+              "messages": [{"role": "user", "content": sys.argv[2]}],
+          }))
+          PY
+          )
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            "https://api.x.ai/v1/chat/completions" \
+            --header "Authorization: Bearer ${XAI_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data "$payload"
