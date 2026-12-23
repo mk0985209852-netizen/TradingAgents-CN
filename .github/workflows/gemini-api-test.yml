@@ -1,0 +1,27 @@
+name: Gemini API test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call Gemini Interactions API
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Add GEMINI_API_KEY to the repository Actions secrets."
+            exit 1
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            "https://generativelanguage.googleapis.com/v1beta/interactions" \
+            --header "x-goog-api-key: ${GEMINI_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{"model":"gemini-4-hydrogen","input":"Reply only: Gemini API connection works."}'
