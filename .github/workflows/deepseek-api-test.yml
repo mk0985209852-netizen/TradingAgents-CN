@@ -1,0 +1,48 @@
+name: DeepSeek API test
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Prompt to send to DeepSeek
+        required: false
+        default: "Reply only: DeepSeek API connection works."
+      model:
+        description: DeepSeek model name
+        required: false
+        default: deepseek-chat
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call DeepSeek API
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_PROMPT: ${{ inputs.prompt }}
+          DEEPSEEK_MODEL: ${{ inputs.model }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::error::Add DEEPSEEK_API_KEY to the repository Actions secrets."
+            exit 1
+          fi
+
+          payload=$(python3 - "$DEEPSEEK_MODEL" "$DEEPSEEK_PROMPT" <<'PY'
+          import json
+          import sys
+          print(json.dumps({
+              "model": sys.argv[1],
+              "messages": [{"role": "user", "content": sys.argv[2]}],
+          }))
+          PY
+          )
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            "https://api.deepseek.com/chat/completions" \
+            --header "Authorization: Bearer ${DEEPSEEK_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data "$payload"
